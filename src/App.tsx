@@ -3,6 +3,7 @@ import { QueryCache, QueryClient, QueryClientProvider, MutationCache } from '@ta
 import { ApiError } from './shared/utils/api/client'
 import { meKey } from './features/auth/useMe'
 import { Layout, RequireAuth } from './shared/components/layout/Layout'
+import HomePage from './pages/HomePage'
 import TodoPage from './pages/TodoPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
@@ -26,7 +27,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<TodoPage title="Home" />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/court" element={<TodoPage title="Public court" issue={12} />} />
           <Route path="/court/:no" element={<TodoPage title="Court case" issue={12} />} />
           <Route path="/court/:no/result" element={<TodoPage title="Court result" issue={12} />} />
