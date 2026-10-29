@@ -17,6 +17,17 @@
   --color-line: #D9D2FF;
   --color-dash: #E2DCFF;
   --color-haze: #C9D0FF;
+
+  --animate-wobble: wobble 4s ease-in-out infinite;
+  --animate-marquee: marquee 38s linear infinite;
+  --animate-marquee-rev: marquee 30s linear infinite reverse;
+
+  @keyframes wobble {
+    50% { transform: rotate(14deg) scale(1.04); }
+  }
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
 }
 
 @layer base {
