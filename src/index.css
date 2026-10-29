@@ -1,1 +1,48 @@
 @import "tailwindcss";
+
+/* Tokens from the FairPoint Design Draft 2 canvas. */
+@theme {
+  --font-sans: 'Outfit', system-ui, sans-serif;
+  --font-display: 'Righteous', system-ui, sans-serif;
+  --font-logo: 'Krona One', system-ui, sans-serif;
+
+  --color-ink: #1B1440;
+  --color-paper: #EFEAFF;
+  --color-brand: #3B2FD9;
+  --color-pink: #FF6FB5;
+  --color-blush: #FFC6E8;
+  --color-rose: #B0145F;
+  --color-muted: #3A3570;
+  --color-subtle: #4A4475;
+  --color-line: #D9D2FF;
+  --color-dash: #E2DCFF;
+  --color-haze: #C9D0FF;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+}
+
+@utility card {
+  @apply rounded-[22px] border-[1.5px] border-ink/14 bg-white shadow-[10px_10px_0_var(--color-haze)];
+}
+
+@utility btn {
+  @apply inline-flex min-h-13 cursor-pointer items-center justify-center gap-2.5 rounded-[14px] px-5.5 font-display text-[17px] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0;
+}
+
+@utility btn-go {
+  @apply bg-brand text-white;
+}
+
+@utility btn-ghost {
+  @apply border-[1.5px] border-ink bg-white text-ink;
+}
+
+/* Marker-pen highlight behind a word. */
+@utility hl {
+  background: linear-gradient(transparent 58%, var(--color-blush) 58%, var(--color-blush) 90%, transparent 90%);
+  padding: 0 6px;
+}
