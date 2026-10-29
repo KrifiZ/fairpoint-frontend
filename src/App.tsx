@@ -4,6 +4,9 @@ import { ApiError } from './shared/utils/api/client'
 import { meKey } from './features/auth/useMe'
 import { Layout, RequireAuth } from './shared/components/layout/Layout'
 import TodoPage from './pages/TodoPage'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import VerifyPage from './pages/VerifyPage'
 
 // A 401 from any call means the session is gone: drop the user, RequireAuth sends them to /login.
 const onError = (e: Error) => {
@@ -31,13 +34,13 @@ function App() {
           <Route path="/pricing" element={<TodoPage title="Pricing" issue={14} />} />
           <Route path="/terms" element={<TodoPage title="Terms of Service" />} />
 
-          <Route path="/login" element={<TodoPage title="Log in" issue={8} />} />
-          <Route path="/register" element={<TodoPage title="Register" issue={8} />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<TodoPage title="Forgot password" issue={9} />} />
           <Route path="/reset-password" element={<TodoPage title="Reset password" issue={9} />} />
 
           <Route element={<RequireAuth />}>
-            <Route path="/verify" element={<TodoPage title="Verify email" issue={8} />} />
+            <Route path="/verify" element={<VerifyPage />} />
             <Route path="/arguments" element={<TodoPage title="My arguments" issue={6} />} />
             <Route path="/arguments/:id" element={<TodoPage title="Verdict" issue={5} />} />
             <Route path="/arguments/:id/processing" element={<TodoPage title="Processing" issue={4} />} />

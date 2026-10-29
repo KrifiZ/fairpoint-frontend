@@ -5,7 +5,7 @@ export class ApiError extends Error {
   readonly body: ProblemDetails | undefined
 
   constructor(status: number, body?: ProblemDetails) {
-    super(body?.detail ?? body?.title ?? `Request failed (${status})`)
+    super(body?.detail ?? Object.values(body?.errors ?? {})[0]?.[0] ?? body?.title ?? `Request failed (${status})`)
     this.status = status
     this.body = body
   }
