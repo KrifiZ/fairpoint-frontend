@@ -72,7 +72,7 @@ function Verified({ me }: { me: Me }) {
 
 export default function VerifyPage() {
   const qc = useQueryClient()
-  const me = useMe().data! // RequireAuth guarantees a user here
+  const me = useMe().data
   const [code, setCode] = useState('')
   const [left, setLeft] = useState(RESEND_SECONDS)
   const [newEmail, setNewEmail] = useState<string | null>(null)
@@ -110,6 +110,9 @@ export default function VerifyPage() {
   }
 
   const error = verify.error ?? resend.error ?? changeEmail.error
+
+  // RequireAuth only lets users in, but on logout this renders once more before the redirect.
+  if (!me) return null
 
   return (
     <main className="mx-auto flex max-w-300 justify-center px-4 pt-14 pb-24 sm:px-6">
