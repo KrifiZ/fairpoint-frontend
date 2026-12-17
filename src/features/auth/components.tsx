@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { Link } from 'react-router'
 import { cn } from '../../shared/lib/utils'
 
 export function Field({ label, error, children }: { label: ReactNode; error?: string; children: ReactNode }) {
@@ -44,17 +45,20 @@ export function FormError({ message }: { message?: string }) {
   )
 }
 
-/** Google and Apple sign-in: full-page redirects through the API, which sets the cookie and comes back. */
+/** Google sign-in: a full-page redirect through the API, which sets the cookie and comes back. */
 export function SocialButtons({ verb }: { verb: string }) {
   return (
     <>
       <div className="flex items-center gap-3 text-[13px] font-semibold text-subtle before:flex-1 before:border-t-2 before:border-dashed before:border-dash after:flex-1 after:border-t-2 after:border-dashed after:border-dash">
         or
       </div>
-      <div className="flex flex-wrap gap-2.5">
-        <a href="/api/auth/external/google" className="btn btn-ghost flex-[1_1_180px]">{verb} with Google</a>
-        <a href="/api/auth/external/apple" className="btn btn-ghost flex-[1_1_180px]">{verb} with Apple</a>
-      </div>
+      <a href="/api/auth/external/google" className="btn btn-ghost w-full">{verb} with Google</a>
+      {/* A first Google sign-in creates the account, so this stands in for the register ticks. */}
+      <p className="m-0 text-[13px] text-subtle">
+        By continuing with Google you confirm you're 18 or older and agree to the{' '}
+        <Link to="/terms" className="font-semibold text-brand">Terms</Link> and{' '}
+        <Link to="/terms#privacy" className="font-semibold text-brand">Privacy Policy</Link>.
+      </p>
     </>
   )
 }
