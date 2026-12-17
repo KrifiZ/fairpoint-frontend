@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Link, useLocation, useNavigate, type Location } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams, type Location } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../shared/utils/api/client'
 import type { Me } from '../shared/types/api'
@@ -28,6 +28,9 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: Location } | null)?.from
   const qc = useQueryClient()
+  // The API sends failed Google sign-ins back here as ?error=external.
+  const externalError =
+    useSearchParams()[0].get('error') === 'external' ? "Google sign-in didn't work. Try again, or use your email and password." : undefined
   const [showPassword, setShowPassword] = useState(false)
   const form = useForm<LoginForm>({
     resolver: zodResolver(schema),
@@ -84,7 +87,7 @@ export default function LoginPage() {
         </Field>
         <Check {...form.register('rememberMe')}>Keep me logged in on this device</Check>
 
-        <FormError message={errors.root?.message} />
+        <FormError message={errors.root?.message ?? externalError} />
 
         <button type="submit" disabled={login.isPending} className="btn btn-go min-h-14.5 w-full text-[19px]">
           {login.isPending ? 'Logging in…' : 'Log in'}
