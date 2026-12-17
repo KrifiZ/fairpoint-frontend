@@ -9,7 +9,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': api,
+      // Object form keeps the Host header (localhost:5173), so the API builds the Google callback URL on this origin.
+      '/api': { target: api },
       '/hubs': { target: api, ws: true },
     },
   },
