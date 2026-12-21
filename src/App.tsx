@@ -11,6 +11,11 @@ import VerifyPage from './pages/VerifyPage'
 import NewArgumentPage from './pages/NewArgumentPage'
 import VerdictPage from './pages/VerdictPage'
 import ProcessingPage from './pages/ProcessingPage'
+import CourtPage from './pages/CourtPage'
+import CourtCasePage from './pages/CourtCasePage'
+import CourtResultPage from './pages/CourtResultPage'
+import CourtOwnerPage from './pages/CourtOwnerPage'
+import PostCasePage from './pages/PostCasePage'
 import ArgumentsPage from './pages/ArgumentsPage'
 
 // A 401 from any call means the session is gone: drop the user, RequireAuth sends them to /login.
@@ -32,10 +37,9 @@ function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/court" element={<TodoPage title="Public court" issue={12} />} />
-          <Route path="/court/:no" element={<TodoPage title="Court case" issue={12} />} />
-          <Route path="/court/:no/result" element={<TodoPage title="Court result" issue={12} />} />
-          <Route path="/court/shared/:token" element={<TodoPage title="Shared case" issue={13} />} />
+          <Route path="/court" element={<CourtPage />} />
+          <Route path="/court/:no" element={<CourtCasePage />} />
+          <Route path="/court/shared/:token" element={<CourtOwnerPage shared />} />
           <Route path="/pricing" element={<TodoPage title="Pricing" issue={14} />} />
           <Route path="/terms" element={<TodoPage title="Terms of Service" />} />
 
@@ -49,14 +53,15 @@ function App() {
             <Route path="/arguments" element={<ArgumentsPage />} />
             <Route path="/arguments/:id" element={<VerdictPage />} />
             <Route path="/arguments/:id/processing" element={<ProcessingPage />} />
-            <Route path="/court/:no/owner" element={<TodoPage title="Your case" issue={13} />} />
+            <Route path="/court/:no/result" element={<CourtResultPage />} />
+            <Route path="/court/:no/owner" element={<CourtOwnerPage />} />
             <Route path="/notifications" element={<TodoPage title="Notifications" issue={10} />} />
             <Route path="/settings" element={<TodoPage title="Settings" issue={9} />} />
           </Route>
 
           <Route element={<RequireAuth verified />}>
             <Route path="/new" element={<NewArgumentPage />} />
-            <Route path="/arguments/:id/court" element={<TodoPage title="Take it to the court" issue={11} />} />
+            <Route path="/arguments/:id/court" element={<PostCasePage />} />
           </Route>
 
           <Route path="*" element={<TodoPage title="Page not found" />} />
