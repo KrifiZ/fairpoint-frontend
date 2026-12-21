@@ -1,5 +1,6 @@
 import { delay, http, HttpResponse } from 'msw'
 import type { ArgumentCreated, ChatMessage, Me, ParsedChat, ProblemDetails, Usage } from '../shared/types/api'
+import { argumentHandlers, createMockArgument } from './arguments'
 
 // ponytail: the mock session lives in localStorage so it survives reloads; the real API uses a cookie.
 const SESSION = 'msw:me'
@@ -91,11 +92,14 @@ export const handlers = [
     return HttpResponse.json<ParsedChat>({ format: 'lines', senders: [], messages: lines.map((text) => ({ sender: null, text })) })
   }),
 
-  http.post('/api/arguments', async () => {
+  http.post('/api/arguments', async ({ request }) => {
     await delay()
     if (!session.get()) return unauthorized()
-    return HttpResponse.json<ArgumentCreated>({ id: crypto.randomUUID(), status: 'Queued' }, { status: 201 })
+    const id = createMockArgument(await request.json() as Parameters<typeof createMockArgument>[0])
+    return HttpResponse.json<ArgumentCreated>({ id, status: 'Queued' }, { status: 201 })
   }),
+
+  ...argumentHandlers,
 
   http.put<never, { email: string }>('/api/auth/email', async ({ request }) => {
     await delay()
