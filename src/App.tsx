@@ -11,6 +11,7 @@ import VerifyPage from './pages/VerifyPage'
 import NewArgumentPage from './pages/NewArgumentPage'
 import VerdictPage from './pages/VerdictPage'
 import ProcessingPage from './pages/ProcessingPage'
+import ArgumentsPage from './pages/ArgumentsPage'
 
 // A 401 from any call means the session is gone: drop the user, RequireAuth sends them to /login.
 const onError = (e: Error) => {
@@ -45,7 +46,7 @@ function App() {
 
           <Route element={<RequireAuth />}>
             <Route path="/verify" element={<VerifyPage />} />
-            <Route path="/arguments" element={<TodoPage title="My arguments" issue={6} />} />
+            <Route path="/arguments" element={<ArgumentsPage />} />
             <Route path="/arguments/:id" element={<VerdictPage />} />
             <Route path="/arguments/:id/processing" element={<ProcessingPage />} />
             <Route path="/court/:no/owner" element={<TodoPage title="Your case" issue={13} />} />

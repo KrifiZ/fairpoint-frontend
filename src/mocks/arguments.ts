@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse } from 'msw'
-import type { ArgumentDetails, ArgumentStatus, ChatMessage, Verdict } from '../shared/types/api'
+import type { ArgumentDetails, ArgumentListItem, ArgumentStatus, ChatMessage, Verdict } from '../shared/types/api'
 
 // Mock arguments live in localStorage so a reload keeps them. Each one walks through the statuses
 // over about 9 seconds, like the real analysis: queued, writing the script, scoring, done.
@@ -89,6 +89,16 @@ function view(s: Stored): ArgumentDetails {
 const notFound = () => new HttpResponse(null, { status: 404 })
 
 export const argumentHandlers = [
+  http.get('/api/arguments', async () => {
+    await delay(150)
+    const items = Object.values(all())
+      .map(view)
+      .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+      .map(({ id, title, speakerAName, speakerBName, source, status, createdAt, doneAt }): ArgumentListItem =>
+        ({ id, title, speakerAName, speakerBName, source, status, createdAt, doneAt }))
+    return HttpResponse.json(items)
+  }),
+
   http.get('/api/arguments/:id', async ({ params }) => {
     await delay(150)
     const s = all()[params.id as string]

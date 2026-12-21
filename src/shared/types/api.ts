@@ -107,3 +107,15 @@ export interface ArgumentDetails {
   verdict: Verdict | null
   safetyFlag: boolean
 }
+
+/** GET /api/arguments, newest first. Names stand in when there is no title. */
+export interface ArgumentListItem {
+  id: string
+  title: string | null
+  speakerAName: string
+  speakerBName: string
+  source: ArgumentDetails['source']
+  status: ArgumentStatus
+  createdAt: string
+  doneAt: string | null
+}
