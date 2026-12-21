@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse } from 'msw'
-import type { Me, ProblemDetails, Usage } from '../shared/types/api'
+import type { ArgumentCreated, ChatMessage, Me, ParsedChat, ProblemDetails, Usage } from '../shared/types/api'
 
 // ponytail: the mock session lives in localStorage so it survives reloads; the real API uses a cookie.
 const SESSION = 'msw:me'
@@ -70,6 +70,31 @@ export const handlers = [
   http.post('/api/auth/verify-email/resend', async () => {
     await delay()
     return session.get() ? new HttpResponse(null, { status: 204 }) : unauthorized()
+  }),
+
+  // Mock rules: "Name: text" lines (with or without a [date] in front) from exactly two names are a chat,
+  // anything else comes back as lines to assign, and an empty chat is refused.
+  http.post('/api/arguments/parse-chat', async ({ request }) => {
+    await delay()
+    if (!session.get()) return unauthorized()
+    const form = await request.formData()
+    const input = form.get('file') ?? form.get('text')
+    const text = typeof input === 'string' ? input : input ? await input.text() : ''
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+    if (lines.length === 0) return problem(400, "We couldn't find any messages in this chat.")
+    const named = lines.map((l) => /^(?:\[[^\]]*\]\s*)?([^:]{1,40}):\s(.+)$/.exec(l))
+    const senders = [...new Set(named.map((m) => m?.[1].trim()))]
+    if (named.every(Boolean) && senders.length === 2) {
+      const messages: ChatMessage[] = named.map((m) => ({ sender: m![1].trim(), text: m![2] }))
+      return HttpResponse.json<ParsedChat>({ format: 'names', senders: senders as string[], messages })
+    }
+    return HttpResponse.json<ParsedChat>({ format: 'lines', senders: [], messages: lines.map((text) => ({ sender: null, text })) })
+  }),
+
+  http.post('/api/arguments', async () => {
+    await delay()
+    if (!session.get()) return unauthorized()
+    return HttpResponse.json<ArgumentCreated>({ id: crypto.randomUUID(), status: 'Queued' }, { status: 201 })
   }),
 
   http.put<never, { email: string }>('/api/auth/email', async ({ request }) => {
