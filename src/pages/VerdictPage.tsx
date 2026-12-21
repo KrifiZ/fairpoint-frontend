@@ -249,6 +249,14 @@ function Actions({ arg }: { arg: ArgumentDetails }) {
       navigate('/arguments', { replace: true })
     },
   })
+  const retry = useMutation({
+    mutationFn: () => api(`/arguments/${arg.id}/retry`, { method: 'POST' }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: argumentKey(arg.id) })
+      qc.invalidateQueries({ queryKey: ['arguments'] })
+      navigate(`/arguments/${arg.id}/processing`)
+    },
+  })
   const row = 'flex w-full cursor-pointer items-center justify-between gap-3 border-t-2 border-dashed border-line px-1 py-3.5 text-left text-base font-semibold'
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -257,6 +265,17 @@ function Actions({ arg }: { arg: ArgumentDetails }) {
 
   return (
     <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-1">
+      {arg.canRetry && (
+        <>
+          <button type="button" className="btn btn-go min-h-16 w-full justify-between text-xl" disabled={retry.isPending} onClick={() => retry.mutate()}>
+            {retry.isPending ? 'Starting…' : 'Try again'} <span aria-hidden="true">→</span>
+          </button>
+          <span className="px-1 pt-2.5 pb-3.5 text-sm leading-normal text-subtle">
+            {arg.script ? "The script is already written, so only the verdict runs again." : 'It runs the analysis again from the start.'}
+          </span>
+          {retry.error && <FormError message={retry.error.message} />}
+        </>
+      )}
       {arg.status === 'Done' && (
         <>
           <Link to={`/arguments/${arg.id}/court`} className="btn btn-go min-h-16 w-full justify-between text-xl">
