@@ -18,3 +18,18 @@ jobs:
       - run: npm run lint
       - run: npx tsc -b
       - run: npm run build
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with: { name: web, path: dist }
+
+  # On main only: nginx on the server serves /opt/fairpoint/web (see docker-compose.yml in fairpoint-backend).
+  deploy:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: [self-hosted, fairpoint]
+    concurrency: deploy
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: dist }
+      # ponytail: old hashed assets stay, so tabs still open on the last version keep loading; clear by hand if it grows.
+      - run: cp -r dist/. /opt/fairpoint/web/
