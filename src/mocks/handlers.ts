@@ -95,8 +95,9 @@ export const handlers = [
   http.post('/api/arguments', async ({ request }) => {
     await delay()
     if (!session.get()) return unauthorized()
-    const id = createMockArgument(await request.json() as Parameters<typeof createMockArgument>[0])
-    return HttpResponse.json<ArgumentCreated>({ id, status: 'Queued' }, { status: 201 })
+    const body = (await request.json()) as Parameters<typeof createMockArgument>[0]
+    const id = createMockArgument(body)
+    return HttpResponse.json<ArgumentCreated>({ id, status: body.source === 'Upload' ? 'Uploading' : 'Queued' }, { status: 201 })
   }),
 
   ...argumentHandlers,

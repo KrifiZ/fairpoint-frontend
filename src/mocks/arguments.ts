@@ -6,16 +6,27 @@ import { FINAL } from '../features/arguments/useArgument'
 // over about 9 seconds, like the real analysis: queued, writing the script, scoring, done.
 // Mock rules: a chat containing "afraid" ends Flagged, like a conversation with threats.
 // A chat containing "fail" fails at scoring the first time, and works after a retry.
+// An upload waits in Uploading until its last part arrives, then takes 15 seconds (transcribing, who said what, then as above).
+// An upload titled with "drop" loses the connection once, half way, so the client has to resume.
 const STORE = 'msw:arguments'
 type Stored = Omit<ArgumentDetails, 'status' | 'script' | 'summary' | 'verdict' | 'safetyFlag' | 'doneAt' | 'canRetry' | 'expectedSec'> & {
   flagged: boolean
   fails?: boolean
+  received?: number // uploads: bytes so far; the clock starts at createdAt once the last part is in
+  dropped?: boolean
 }
 
 const all = (): Record<string, Stored> => JSON.parse(localStorage.getItem(STORE) ?? '{}')
 const save = (items: Record<string, Stored>) => localStorage.setItem(STORE, JSON.stringify(items))
 
-export function createMockArgument(body: { title?: string; language?: string; emailWhenDone?: boolean; postAfterVerdict?: boolean; messages?: ChatMessage[] }) {
+export function createMockArgument(body: {
+  source?: 'Text' | 'Upload'
+  title?: string
+  language?: string
+  emailWhenDone?: boolean
+  postAfterVerdict?: boolean
+  messages?: ChatMessage[]
+}) {
   const messages = body.messages ?? []
   const senders = [...new Set(messages.map((m) => m.sender))]
   const id = crypto.randomUUID()
@@ -24,17 +35,18 @@ export function createMockArgument(body: { title?: string; language?: string; em
     [id]: {
       id,
       title: body.title?.trim() || null,
-      source: 'Text',
+      source: body.source ?? 'Text',
+      received: body.source === 'Upload' ? 0 : undefined,
       language: body.language ?? 'auto',
       speakerAName: senders[0] ?? 'Speaker 1',
       speakerBName: senders[1] ?? 'Speaker 2',
-      messageCount: messages.length,
-      durationSec: null,
+      messageCount: body.source === 'Upload' ? null : messages.length,
+      durationSec: body.source === 'Upload' ? 754 : null,
       emailWhenDone: body.emailWhenDone ?? false,
       postAfterVerdict: body.postAfterVerdict ?? false,
       error: null,
       createdAt: new Date().toISOString(),
-      mediaDeletedAt: new Date().toISOString(),
+      mediaDeletedAt: body.source === 'Upload' ? null : new Date().toISOString(),
       flagged: messages.some((m) => /afraid/i.test(m.text)),
       fails: messages.some((m) => /fail/i.test(m.text)),
     },
@@ -76,23 +88,27 @@ const verdict: Verdict = {
 }
 
 function view(s: Stored): ArgumentDetails {
-  const age = Date.now() - Date.parse(s.createdAt)
+  // Three seconds a phase; audio is transcribed and labelled first. A failing one fails at scoring.
+  const phases: ArgumentStatus[] = s.source === 'Upload' ? ['Transcribing', 'Labelling', 'Writing', 'Scoring'] : ['Queued', 'Writing', 'Scoring']
+  const phase = phases[Math.floor((Date.now() - Date.parse(s.createdAt)) / 3000)]
   const status: ArgumentStatus =
-    age < 3000 ? 'Queued' : age < 6000 ? 'Writing' : s.fails ? 'Failed' : age < 9000 ? 'Scoring' : s.flagged ? 'Flagged' : 'Done'
-  const written = status !== 'Queued' && status !== 'Writing'
+    s.received !== undefined && s.mediaDeletedAt === null ? 'Uploading'
+    : phase && !(s.fails && phase === 'Scoring') ? phase
+    : s.fails ? 'Failed' : s.flagged ? 'Flagged' : 'Done'
+  const written = !['Uploading', 'Queued', 'Transcribing', 'Labelling', 'Writing'].includes(status)
   return {
     ...s,
     status,
     error: status === 'Failed' ? 'Something went wrong on our side.' : null,
-    canRetry: status === 'Failed',
-    expectedSec: FINAL.includes(status) ? null : 9,
+    expectedSec: FINAL.includes(status) ? null : phases.length * 3,
+    canRetry: status === 'Failed' && s.source === 'Text',
     script: written ? script : null,
     summary: written
       ? { topic: 'Dinner', positionA: 'Wanted to pick a place together.', positionB: 'Wanted the other to choose, but not those places.', outcome: 'unresolved' }
       : null,
     verdict: status === 'Done' ? verdict : null,
     safetyFlag: status === 'Flagged',
-    doneAt: status === 'Done' || status === 'Flagged' ? new Date(Date.parse(s.createdAt) + 9000).toISOString() : null,
+    doneAt: status === 'Done' || status === 'Flagged' ? new Date(Date.parse(s.createdAt) + phases.length * 3000).toISOString() : null,
   }
 }
 
@@ -123,6 +139,30 @@ export const argumentHandlers = [
     const { speakerAName, speakerBName } = await request.json()
     save({ ...items, [params.id]: { ...s, speakerAName: speakerAName.trim(), speakerBName: speakerBName.trim() } })
     return new HttpResponse(null, { status: 204 })
+  }),
+
+  http.get('/api/arguments/:id/upload', ({ params }) => {
+    const s = all()[params.id as string]
+    return s?.received !== undefined && s.mediaDeletedAt === null ? HttpResponse.json({ received: s.received }) : notFound()
+  }),
+
+  // Same rules as the API: a part must start where the last one ended.
+  http.put('/api/arguments/:id/upload', async ({ params, request }) => {
+    await delay(300)
+    const items = all()
+    const s = items[params.id as string]
+    if (s?.received === undefined || s.mediaDeletedAt !== null) return notFound()
+    const [, from, to, total] = (request.headers.get('Content-Range') ?? '').match(/bytes (\d+)-(\d+)\/(\d+)/)!.map(Number)
+    if (from !== s.received) return HttpResponse.json({ received: s.received }, { status: 409 })
+    const received = to + 1
+    // Simulated drop: the server keeps the part, but the client never hears back.
+    if (s.title?.includes('drop') && !s.dropped && received >= total / 2) {
+      save({ ...items, [s.id]: { ...s, received, dropped: true } })
+      return HttpResponse.error()
+    }
+    const done = received === total
+    save({ ...items, [s.id]: { ...s, received, ...(done && { createdAt: new Date().toISOString(), mediaDeletedAt: new Date(Date.now() + 6000).toISOString() }) } })
+    return HttpResponse.json({ received }, { status: done ? 202 : 200 })
   }),
 
   // The retry starts the clock again and works this time.

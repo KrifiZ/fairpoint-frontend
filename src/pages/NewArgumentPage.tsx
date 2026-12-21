@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../shared/utils/api/client'
 import type { ArgumentCreated, ChatMessage, ParsedChat, Usage } from '../shared/types/api'
 import { Check, Field, FormError, Input } from '../features/auth/components'
+import { ACCEPT, MAX_MB, MAX_MINUTES, minutesOf, uploadFile } from '../features/arguments/upload'
 
 const LANGUAGES = [
   ['auto', 'Auto-detect'],
@@ -13,17 +14,24 @@ const LANGUAGES = [
   ['es', 'Español'],
 ] as const
 
-// ponytail: only the chat path exists in the API so far; recording and upload come with #7.
+// ponytail: live recording comes with milestone 3.
 const TABS = [
   { id: 'record', label: 'Record', ready: false },
-  { id: 'upload', label: 'Upload', ready: false },
+  { id: 'upload', label: 'Upload', ready: true },
   { id: 'paste', label: 'Paste chat', ready: true },
 ] as const
+type Tab = (typeof TABS)[number]['id']
 
 export default function NewArgumentPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const file = useRef<HTMLInputElement>(null)
+  const [tab, setTab] = useState<Tab>('paste')
+  const [media, setMedia] = useState<{ file: File; minutes: number | null } | null>(null)
+  const [mediaError, setMediaError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<number | null>(null)
+  // Set once the argument exists, so trying again after a failed upload resumes it instead of using up another one.
+  const [uploadId, setUploadId] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [chat, setChat] = useState<ParsedChat | null>(null)
   // For a chat without names: the two names and who wrote each line.
@@ -62,17 +70,39 @@ export default function NewArgumentPage() {
         ? chat.messages.map((m, i) => ({ ...m, sender: who[i] === 0 ? a : b }))
         : null
 
+  const pick = async (f: File | undefined) => {
+    setMediaError(null)
+    if (!f) return
+    if (f.size > MAX_MB * 1024 * 1024) return setMediaError(`Recordings can be up to ${MAX_MB} MB.`)
+    const minutes = await minutesOf(f)
+    if (minutes !== null && minutes > MAX_MINUTES) return setMediaError(`Recordings can be up to ${MAX_MINUTES} minutes long.`)
+    setMedia({ file: f, minutes })
+  }
+
   const create = useMutation({
-    mutationFn: () =>
-      api<ArgumentCreated>('/arguments', {
+    mutationFn: async () => {
+      if (tab === 'paste')
+        return (await api<ArgumentCreated>('/arguments', {
+          method: 'POST',
+          json: { source: 'Text', title, language, consent, emailWhenDone, postAfterVerdict, messages },
+        })).id
+      const id = uploadId ?? (await api<ArgumentCreated>('/arguments', {
         method: 'POST',
-        json: { source: 'Text', title, language, consent, emailWhenDone, postAfterVerdict, messages },
-      }),
-    onSuccess: (created) => {
+        json: { source: 'Upload', title, language, consent, emailWhenDone, postAfterVerdict },
+      })).id
+      setUploadId(id)
       qc.invalidateQueries({ queryKey: ['usage'] })
-      navigate(`/arguments/${created.id}/processing`)
+      setProgress(0)
+      await uploadFile(id, media!.file, setProgress)
+      return id
     },
+    onSuccess: (id) => {
+      qc.invalidateQueries({ queryKey: ['usage'] })
+      navigate(`/arguments/${id}/processing`)
+    },
+    onSettled: () => setProgress(null),
   })
+  const ready = tab === 'upload' ? media !== null : messages !== null
 
   return (
     <main className="mx-auto flex max-w-300 flex-col gap-8 px-4 pt-9 pb-24 sm:px-6">
@@ -89,11 +119,12 @@ export default function NewArgumentPage() {
             key={t.id}
             role="tab"
             type="button"
-            aria-selected={t.id === 'paste'}
-            disabled={!t.ready}
+            aria-selected={t.id === tab}
+            disabled={!t.ready || create.isPending}
             title={t.ready ? undefined : 'Coming soon'}
+            onClick={() => t.id !== 'record' && setTab(t.id)}
             className={
-              t.id === 'paste'
+              t.id === tab
                 ? 'min-h-12 rounded-xl bg-[#5CE1C8] px-6 font-logo text-[15px]'
                 : 'min-h-12 rounded-xl px-6 font-logo text-[15px] text-subtle disabled:cursor-not-allowed'
             }
@@ -105,6 +136,54 @@ export default function NewArgumentPage() {
       </div>
 
       <div className="flex flex-wrap items-start gap-8">
+        {tab === 'upload' ? (
+          <section aria-label="Recording" className="card flex min-w-0 flex-[999_1_560px] flex-col gap-5 p-7">
+            {!media ? (
+              <label
+                className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[#A99BFF] bg-white/60 px-6 py-14 text-center focus-within:ring-3 focus-within:ring-haze"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  pick(e.dataTransfer.files[0])
+                }}
+              >
+                <span className="font-display text-2xl">Drop the recording here</span>
+                <span className="text-muted">or click to choose a file</span>
+                <span className="text-sm text-subtle">MP3, M4A, WAV, MP4 or MOV · up to {MAX_MINUTES} minutes and {MAX_MB} MB</span>
+                <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => {
+                  pick(e.target.files?.[0])
+                  e.target.value = ''
+                }} />
+              </label>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-line bg-white p-5">
+                <span className="flex min-w-0 flex-col gap-1">
+                  <b className="truncate">{media.file.name}</b>
+                  <span className="text-sm text-subtle">
+                    {(media.file.size / 1024 / 1024).toFixed(1)} MB{media.minutes !== null && ` · ${Math.max(1, Math.round(media.minutes))} min`}
+                  </span>
+                </span>
+                {!create.isPending && !uploadId && (
+                  <button type="button" className="text-sm font-semibold text-brand underline" onClick={() => setMedia(null)}>
+                    Use a different file
+                  </button>
+                )}
+              </div>
+            )}
+            {progress !== null && (
+              <div className="flex flex-col gap-2" aria-live="polite">
+                <div className="h-3 overflow-hidden rounded-full bg-[#EEEAFB]">
+                  <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
+                </div>
+                <span className="text-sm font-semibold text-subtle">Uploading · {Math.round(progress * 100)}%</span>
+              </div>
+            )}
+            <FormError message={mediaError ?? undefined} />
+            <p className="m-0 text-sm leading-relaxed text-subtle">
+              Both of you should be in the recording. If the connection drops, the upload carries on from where it stopped.
+            </p>
+          </section>
+        ) : (
         <section aria-label="Chat" className="card flex min-w-0 flex-[999_1_560px] flex-col gap-5 p-7">
           {!chat ? (
             <>
@@ -163,6 +242,7 @@ export default function NewArgumentPage() {
             </>
           )}
         </section>
+        )}
 
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-5">
           <div className="card flex flex-col gap-5 p-6.5">
@@ -199,17 +279,21 @@ export default function NewArgumentPage() {
             </div>
           ) : !consent ? (
             <Hint>Tick “We both agree” to continue</Hint>
-          ) : !messages ? (
-            <Hint>{named && chat ? 'Name both people and mark every line' : 'Add the chat first'}</Hint>
+          ) : !ready ? (
+            <Hint>{tab === 'upload' ? 'Choose the recording first' : named && chat ? 'Name both people and mark every line' : 'Add the chat first'}</Hint>
           ) : (
             <button type="button" className="btn btn-go min-h-17 w-full text-xl" disabled={create.isPending} onClick={() => create.mutate()}>
-              {create.isPending ? 'Sending…' : 'Judge it →'}
+              {create.isPending ? (tab === 'upload' ? 'Uploading…' : 'Sending…') : uploadId ? 'Carry on uploading →' : 'Judge it →'}
             </button>
           )}
           {usage?.limit != null && !usedUp && (
             <p className="m-0 text-sm text-subtle">{usage.limit - usage.used} of {usage.limit} free arguments left this month.</p>
           )}
-          <p className="m-0 text-sm leading-relaxed text-subtle">The chat text is never stored: only the messages you confirm here, the script and the verdict.</p>
+          <p className="m-0 text-sm leading-relaxed text-subtle">
+            {tab === 'upload'
+              ? 'The recording is deleted as soon as it is transcribed. Only the transcript, the script and the verdict stay.'
+              : 'The chat text is never stored: only the messages you confirm here, the script and the verdict.'}
+          </p>
         </aside>
       </div>
     </main>
