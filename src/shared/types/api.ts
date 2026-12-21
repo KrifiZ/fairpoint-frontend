@@ -43,3 +43,67 @@ export interface ArgumentCreated {
   id: string
   status: string
 }
+
+export type ArgumentStatus = 'Uploading' | 'Queued' | 'Transcribing' | 'Labelling' | 'Writing' | 'Scoring' | 'Done' | 'Failed' | 'Flagged'
+export type Speaker = 'A' | 'B'
+
+export interface ScriptLine {
+  speaker: Speaker
+  text: string
+}
+
+export interface Summary {
+  topic: string
+  positionA: string
+  positionB: string
+  outcome: 'agreed' | 'compromise' | 'unresolved'
+}
+
+export interface Criterion {
+  score: number
+  reason: string
+}
+
+export interface PersonScores {
+  onTopic: Criterion
+  listening: Criterion
+  consistency: Criterion
+  respect: Criterion
+}
+
+export interface Moment {
+  speaker: Speaker
+  quote: string
+  at: string
+  tag: string
+  reason: string
+}
+
+export interface Verdict {
+  scores: { a: PersonScores; b: PersonScores }
+  moments: Moment[]
+  winRate: { a: number; b: number; draw: boolean }
+}
+
+/** GET /api/arguments/{id}. Script and summary arrive before the verdict; a flagged argument never gets one. */
+export interface ArgumentDetails {
+  id: string
+  title: string | null
+  source: 'Record' | 'Upload' | 'Text'
+  status: ArgumentStatus
+  language: string
+  speakerAName: string
+  speakerBName: string
+  messageCount: number | null
+  durationSec: number | null
+  emailWhenDone: boolean
+  postAfterVerdict: boolean
+  error: string | null
+  createdAt: string
+  doneAt: string | null
+  mediaDeletedAt: string | null
+  script: ScriptLine[] | null
+  summary: Summary | null
+  verdict: Verdict | null
+  safetyFlag: boolean
+}
