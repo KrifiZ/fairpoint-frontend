@@ -99,6 +99,10 @@ export interface ArgumentDetails {
   emailWhenDone: boolean
   postAfterVerdict: boolean
   error: string | null
+  /** Failed, and the transcript survived, so POST /retry can run the analysis again. */
+  canRetry: boolean
+  /** While working: how many seconds recent arguments of this source took in total. Null when there is no history. */
+  expectedSec: number | null
   createdAt: string
   doneAt: string | null
   mediaDeletedAt: string | null

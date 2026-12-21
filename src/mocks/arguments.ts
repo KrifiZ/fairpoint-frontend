@@ -1,11 +1,16 @@
 import { delay, http, HttpResponse } from 'msw'
 import type { ArgumentDetails, ArgumentListItem, ArgumentStatus, ChatMessage, Verdict } from '../shared/types/api'
+import { FINAL } from '../features/arguments/useArgument'
 
 // Mock arguments live in localStorage so a reload keeps them. Each one walks through the statuses
 // over about 9 seconds, like the real analysis: queued, writing the script, scoring, done.
-// Mock rule: a chat containing "afraid" ends Flagged, like a conversation with threats.
+// Mock rules: a chat containing "afraid" ends Flagged, like a conversation with threats.
+// A chat containing "fail" fails at scoring the first time, and works after a retry.
 const STORE = 'msw:arguments'
-type Stored = Omit<ArgumentDetails, 'status' | 'script' | 'summary' | 'verdict' | 'safetyFlag' | 'doneAt'> & { flagged: boolean }
+type Stored = Omit<ArgumentDetails, 'status' | 'script' | 'summary' | 'verdict' | 'safetyFlag' | 'doneAt' | 'canRetry' | 'expectedSec'> & {
+  flagged: boolean
+  fails?: boolean
+}
 
 const all = (): Record<string, Stored> => JSON.parse(localStorage.getItem(STORE) ?? '{}')
 const save = (items: Record<string, Stored>) => localStorage.setItem(STORE, JSON.stringify(items))
@@ -31,6 +36,7 @@ export function createMockArgument(body: { title?: string; language?: string; em
       createdAt: new Date().toISOString(),
       mediaDeletedAt: new Date().toISOString(),
       flagged: messages.some((m) => /afraid/i.test(m.text)),
+      fails: messages.some((m) => /fail/i.test(m.text)),
     },
   })
   return id
@@ -71,11 +77,15 @@ const verdict: Verdict = {
 
 function view(s: Stored): ArgumentDetails {
   const age = Date.now() - Date.parse(s.createdAt)
-  const status: ArgumentStatus = age < 3000 ? 'Queued' : age < 6000 ? 'Writing' : age < 9000 ? 'Scoring' : s.flagged ? 'Flagged' : 'Done'
-  const written = status === 'Scoring' || status === 'Done' || status === 'Flagged'
+  const status: ArgumentStatus =
+    age < 3000 ? 'Queued' : age < 6000 ? 'Writing' : s.fails ? 'Failed' : age < 9000 ? 'Scoring' : s.flagged ? 'Flagged' : 'Done'
+  const written = status !== 'Queued' && status !== 'Writing'
   return {
     ...s,
     status,
+    error: status === 'Failed' ? 'Something went wrong on our side.' : null,
+    canRetry: status === 'Failed',
+    expectedSec: FINAL.includes(status) ? null : 9,
     script: written ? script : null,
     summary: written
       ? { topic: 'Dinner', positionA: 'Wanted to pick a place together.', positionB: 'Wanted the other to choose, but not those places.', outcome: 'unresolved' }
@@ -113,6 +123,17 @@ export const argumentHandlers = [
     const { speakerAName, speakerBName } = await request.json()
     save({ ...items, [params.id]: { ...s, speakerAName: speakerAName.trim(), speakerBName: speakerBName.trim() } })
     return new HttpResponse(null, { status: 204 })
+  }),
+
+  // The retry starts the clock again and works this time.
+  http.post('/api/arguments/:id/retry', async ({ params }) => {
+    await delay()
+    const items = all()
+    const s = items[params.id as string]
+    if (!s) return notFound()
+    if (view(s).status !== 'Failed') return HttpResponse.json({ detail: 'Only an argument that failed can be tried again.' }, { status: 409 })
+    save({ ...items, [s.id]: { ...s, fails: false, createdAt: new Date().toISOString() } })
+    return new HttpResponse(null, { status: 202 })
   }),
 
   http.delete('/api/arguments/:id', async ({ params }) => {

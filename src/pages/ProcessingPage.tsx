@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
-import type { ArgumentStatus } from '../shared/types/api'
+import type { ArgumentDetails, ArgumentStatus } from '../shared/types/api'
 import { FINAL, loadError, useArgument } from '../features/arguments/useArgument'
 import { FormError } from '../features/auth/components'
 
@@ -65,7 +65,7 @@ export default function ProcessingPage() {
           <div className="mt-1.5 flex items-baseline gap-3.5" aria-live="polite">
             <span className="font-display text-[56px] leading-none text-brand">{percent}%</span>
             <span className="text-[15px] font-semibold text-subtle">
-              step {Math.min(done + 1, steps.length)} of {steps.length} · {arg.source === 'Text' ? 'usually under a minute' : 'a few minutes'}
+              step {Math.min(done + 1, steps.length)} of {steps.length} · {timeLeft(arg)}
             </span>
           </div>
         </div>
@@ -123,6 +123,14 @@ export default function ProcessingPage() {
       </div>
     </Wrap>
   )
+}
+
+// ponytail: one average for the whole run, from recent arguments; a retry counts from the first try, so it shows "almost done".
+function timeLeft(arg: ArgumentDetails) {
+  if (arg.expectedSec === null) return arg.source === 'Text' ? 'usually under a minute' : 'a few minutes'
+  const left = arg.expectedSec - (Date.now() - Date.parse(arg.createdAt)) / 1000
+  if (left < 10) return 'almost done'
+  return left < 90 ? `about ${Math.ceil(left / 10) * 10} seconds left` : `about ${Math.round(left / 60)} minutes left`
 }
 
 function Wrap({ children }: { children: ReactNode }) {
