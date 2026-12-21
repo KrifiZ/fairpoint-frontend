@@ -24,3 +24,22 @@ export interface ProblemDetails {
   status?: number
   errors?: Record<string, string[]>
 }
+
+/** One chat message; sender is null when the user still has to say who wrote it. */
+export interface ChatMessage {
+  sender: string | null
+  text: string
+  at?: string | null
+}
+
+/** POST /api/arguments/parse-chat. Format "lines" means no names were found: senders is empty. */
+export interface ParsedChat {
+  format: 'whatsapp' | 'messenger' | 'names' | 'lines'
+  senders: string[]
+  messages: ChatMessage[]
+}
+
+export interface ArgumentCreated {
+  id: string
+  status: string
+}
