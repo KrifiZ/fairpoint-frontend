@@ -225,3 +225,31 @@ export interface OwnerView {
   /** Only for the owner, and only while sharing is on. */
   shareToken: string | null
 }
+
+export type NotificationType = 'VerdictReady' | 'ProcessingFailed' | 'CourtVotes' | 'CaseClosed' | 'ProActive' | 'EmailVerified' | 'Quota'
+export type NotificationFilter = 'all' | 'unread' | 'verdicts' | 'court' | 'account'
+
+export interface NotificationItem {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  link: string | null
+  createdAt: string
+  readAt: string | null
+}
+
+export interface NotificationPage {
+  items: NotificationItem[]
+  unread: number
+  /** Pass back as `cursor` for the next page; null on the last one. */
+  nextCursor: string | null
+}
+
+/** Email switches. Account and payment emails are always sent. */
+export interface NotificationSettings {
+  verdictReady: boolean
+  courtVotes: boolean
+  dailySummary: boolean
+  productNews: boolean
+}

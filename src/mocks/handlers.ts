@@ -2,6 +2,7 @@ import { delay, http, HttpResponse } from 'msw'
 import type { ArgumentCreated, ChatMessage, Me, ParsedChat, ProblemDetails, Usage } from '../shared/types/api'
 import { argumentHandlers, createMockArgument } from './arguments'
 import { courtHandlers } from './court'
+import { accountHandlers } from './account'
 
 // ponytail: the mock session lives in localStorage so it survives reloads; the real API uses a cookie.
 const SESSION = 'msw:me'
@@ -103,6 +104,7 @@ export const handlers = [
 
   ...argumentHandlers,
   ...courtHandlers,
+  ...accountHandlers,
 
   http.put<never, { email: string }>('/api/auth/email', async ({ request }) => {
     await delay()

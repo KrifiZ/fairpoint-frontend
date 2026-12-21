@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../shared/utils/api/client'
 import type { CourtCase, Side, Split } from '../shared/types/api'
 import { useMe } from '../features/auth/useMe'
-import { FormError } from '../features/auth/components'
+import { FormError, SocialButtons } from '../features/auth/components'
 import { Band, Cap, Chip, MiniSplit, Script } from '../features/court/components'
 import { REASONS, REPORT_REASONS, ago, caseLabel, courtKey, sourceLabel } from '../features/court/court'
 
@@ -123,12 +123,7 @@ function VotePanel({ no, loggedIn, verified }: { no: number; loggedIn: boolean; 
               <Link to="/verify" className="btn btn-go justify-center">Verify my email</Link>
             </>
           ) : (
-            <>
-              <b>Log in to vote</b>
-              <span className="text-sm text-muted">Every vote is tied to an account so nobody can vote twice. You can still read every case without one. Voting is free and doesn't use your monthly arguments.</span>
-              <Link to="/login" state={{ from: location }} className="btn btn-go justify-center">Log in</Link>
-              <Link to="/register" state={{ from: location }} className="text-center text-sm font-semibold text-brand">New here? Create an account</Link>
-            </>
+            <LinkLogin returnTo={location.pathname} />
           )}
         </div>
       )}
@@ -150,6 +145,48 @@ function VotePanel({ no, loggedIn, verified }: { no: number; loggedIn: boolean; 
         One vote per account. It can't be changed later. The crowd split and the AI verdict appear after you vote.
       </span>
     </Panel>
+  )
+}
+
+// "Log in to vote": a one-time link by email, which also makes the account for a new address.
+function LinkLogin({ returnTo }: { returnTo: string }) {
+  const location = useLocation()
+  const [email, setEmail] = useState('')
+  const send = useMutation({ mutationFn: () => api('/auth/login-link', { method: 'POST', json: { email: email.trim(), returnTo } }) })
+  if (send.isSuccess)
+    return (
+      <>
+        <b>Check your inbox</b>
+        <span className="text-sm text-muted">If the address is right, a login link is on its way to <b className="text-ink">{email.trim()}</b>. It works once, for 15 minutes.</span>
+        <button type="button" className="self-start text-sm font-semibold text-brand underline" onClick={() => send.reset()}>Use a different email</button>
+      </>
+    )
+  return (
+    <>
+      <b>Log in to vote</b>
+      <span className="text-sm text-muted">Every vote is tied to an account so nobody can vote twice. You can still read every case without one.</span>
+      <form
+        className="flex flex-col gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          send.mutate()
+        }}
+      >
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Email
+          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            className="min-h-12 rounded-xl border-[1.5px] border-line bg-white px-3.5 text-base font-normal outline-none focus:border-brand focus:ring-3 focus:ring-haze" />
+        </label>
+        <button type="submit" className="btn btn-go justify-center" disabled={send.isPending}>{send.isPending ? 'Sending…' : 'Send me a login link'}</button>
+      </form>
+      <FormError message={send.error?.message} />
+      <SocialButtons verb="Continue" />
+      <span className="text-[13px] text-subtle">
+        New here? The same link makes your account, and by asking for it you confirm you're 18 or older and agree to the{' '}
+        <Link to="/terms" className="font-semibold text-brand">Terms</Link>. Voting is free and doesn't use your monthly arguments.{' '}
+        <Link to="/login" state={{ from: location }} className="font-semibold text-brand">Log in with a password</Link>
+      </span>
+    </>
   )
 }
 

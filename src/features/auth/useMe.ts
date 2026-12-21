@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/utils/api/client'
 import type { Me } from '../../shared/types/api'
 
@@ -17,13 +17,19 @@ export function useMe() {
   })
 }
 
+/**
+ * After logging out or closing the account: nobody is logged in, and nothing of theirs stays cached.
+ * The me query is set, not removed, so the navbar watching it updates; clear() would cut it off and leave it stale.
+ */
+export function forgetSession(qc: QueryClient) {
+  qc.setQueryData(meKey, null)
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] })
+}
+
 export function useLogout() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
-    onSuccess: () => {
-      qc.clear()
-      qc.setQueryData(meKey, null)
-    },
+    onSuccess: () => forgetSession(qc),
   })
 }

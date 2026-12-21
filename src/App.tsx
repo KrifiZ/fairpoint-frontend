@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router'
+import { Routes, Route, Navigate } from 'react-router'
 import { QueryCache, QueryClient, QueryClientProvider, MutationCache } from '@tanstack/react-query'
 import { ApiError } from './shared/utils/api/client'
 import { meKey } from './features/auth/useMe'
@@ -17,6 +17,11 @@ import CourtResultPage from './pages/CourtResultPage'
 import CourtOwnerPage from './pages/CourtOwnerPage'
 import PostCasePage from './pages/PostCasePage'
 import ArgumentsPage from './pages/ArgumentsPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
+import LoginLinkPage from './pages/LoginLinkPage'
+import NotificationsPage from './pages/NotificationsPage'
+import SettingsPage from './pages/SettingsPage'
 
 // A 401 from any call means the session is gone: drop the user, RequireAuth sends them to /login.
 const onError = (e: Error) => {
@@ -45,8 +50,9 @@ function App() {
 
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/forgot-password" element={<TodoPage title="Forgot password" issue={9} />} />
-          <Route path="/reset-password" element={<TodoPage title="Reset password" issue={9} />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/login/link" element={<LoginLinkPage />} />
 
           <Route element={<RequireAuth />}>
             <Route path="/verify" element={<VerifyPage />} />
@@ -55,8 +61,10 @@ function App() {
             <Route path="/arguments/:id/processing" element={<ProcessingPage />} />
             <Route path="/court/:no/result" element={<CourtResultPage />} />
             <Route path="/court/:no/owner" element={<CourtOwnerPage />} />
-            <Route path="/notifications" element={<TodoPage title="Notifications" issue={10} />} />
-            <Route path="/settings" element={<TodoPage title="Settings" issue={9} />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            {/* The link in every switchable email. */}
+            <Route path="/settings/notifications" element={<Navigate to="/notifications#email" replace />} />
           </Route>
 
           <Route element={<RequireAuth verified />}>
