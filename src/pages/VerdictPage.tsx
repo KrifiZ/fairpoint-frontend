@@ -6,6 +6,7 @@ import type { ArgumentDetails, PersonScores, Speaker } from '../shared/types/api
 import { FINAL, LANGUAGE_NAMES, argumentKey, formatDate, loadError, useArgument } from '../features/arguments/useArgument'
 import { TAGS, tagLabel } from '../features/arguments/tags'
 import { FormError, Input } from '../features/auth/components'
+import { SplitBar } from '../shared/components/ui/SplitBar'
 
 const A = '#3346F0'
 const CRITERIA: [keyof PersonScores, string][] = [
@@ -203,20 +204,6 @@ function Headline({ arg, name }: { arg: ArgumentDetails; name: (s: Speaker) => s
   )
 }
 
-function SplitBar({ a, b, nameA, nameB }: { a: number; b: number; nameA: string; nameB: string }) {
-  return (
-    <div className="flex h-19 overflow-hidden rounded-[14px] border-[1.5px] border-ink" role="img" aria-label={`${nameA} ${a}%, ${nameB} ${b}%`}>
-      <div className="flex min-w-fit items-center justify-between gap-3 bg-[#3346F0] px-6 font-display text-white" style={{ width: `${a}%` }}>
-        <span className="truncate text-[clamp(18px,2.4vw,30px)]">{nameA}</span>
-        <span className="text-[clamp(18px,2.4vw,30px)]">{a}%</span>
-      </div>
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5 bg-[repeating-linear-gradient(-45deg,#FF6FB5_0_10px,#FF8CC6_10px_20px)] px-2.5 font-display text-[clamp(16px,2vw,22px)] text-ink">
-        <span className="truncate">{nameB} {b}%</span>
-      </div>
-    </div>
-  )
-}
-
 function Ticks({ score, color }: { score: number; color: string }) {
   return (
     <span className="flex flex-col gap-1.5">
@@ -278,10 +265,12 @@ function Actions({ arg }: { arg: ArgumentDetails }) {
       )}
       {arg.status === 'Done' && (
         <>
-          <Link to={`/arguments/${arg.id}/court`} className="btn btn-go min-h-16 w-full justify-between text-xl">
-            Take it to the court <span aria-hidden="true">→</span>
+          <Link to={arg.courtCaseNo ? `/court/${arg.courtCaseNo}/owner` : `/arguments/${arg.id}/court`} className="btn btn-go min-h-16 w-full justify-between text-xl">
+            {arg.courtCaseNo ? 'See it in the court' : 'Take it to the court'} <span aria-hidden="true">→</span>
           </Link>
-          <span className="px-1 pt-2.5 pb-3.5 text-sm leading-normal text-subtle">Strangers vote on who argued fairer. Names become Partner A and Partner B.</span>
+          <span className="px-1 pt-2.5 pb-3.5 text-sm leading-normal text-subtle">
+            {arg.courtCaseNo ? 'Live votes and how the split moved.' : 'Strangers vote on who argued fairer. Names become Partner A and Partner B.'}
+          </span>
         </>
       )}
       {/* ponytail: the API answers 501 until Pro downloads land (backend #29). */}

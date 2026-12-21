@@ -103,6 +103,8 @@ export interface ArgumentDetails {
   canRetry: boolean
   /** While working: how many seconds recent arguments of this source took in total. Null when there is no history. */
   expectedSec: number | null
+  /** The court case made from this argument, if it was posted. */
+  courtCaseNo: number | null
   createdAt: string
   doneAt: string | null
   mediaDeletedAt: string | null
@@ -122,4 +124,104 @@ export interface ArgumentListItem {
   status: ArgumentStatus
   createdAt: string
   doneAt: string | null
+}
+
+// Public court. Names are Partner A and B everywhere except OwnerView, which only the owner and their partner get.
+export type Side = 'A' | 'B'
+export type CourtSort = 'trending' | 'newest' | 'close' | 'unvoted'
+export type CaseStatus = 'Open' | 'Closed' | 'Hidden' | 'Removed'
+
+export interface Split {
+  votesA: number
+  votesB: number
+  aPct: number
+}
+
+export interface DocketRow {
+  caseNo: number
+  name: string
+  topic: string
+  source: ArgumentDetails['source']
+  messageCount: number | null
+  durationMin: number | null
+  openedAt: string
+  closesAt: string
+  votes: number
+  closeCall: boolean
+  yourVote: Side | null
+  /** Only once the caller has voted (or owns the case). */
+  split: Split | null
+  isOwner: boolean
+}
+
+export interface DocketPage {
+  items: DocketRow[]
+  nextCursor: number | null
+}
+
+export interface CourtCase {
+  caseNo: number
+  name: string
+  topic: string
+  status: CaseStatus
+  source: ArgumentDetails['source']
+  messageCount: number | null
+  durationMin: number | null
+  openedAt: string
+  closesAt: string
+  votes: number
+  script: ScriptLine[]
+  summary: Summary
+  yourVote: Side | null
+  split: Split | null
+  isOwner: boolean
+}
+
+export interface ReasonShare {
+  reason: string
+  pct: number
+}
+
+export interface VoterStats {
+  votes: number
+  agreedWithCrowd: number
+  agreedWithAi: number
+}
+
+export interface CourtResult {
+  caseNo: number
+  name: string
+  topic: string
+  status: CaseStatus
+  crowd: Split
+  ai: { a: number; b: number; draw: boolean }
+  agree: boolean | null
+  reasons: ReasonShare[]
+  keyMoment: Moment | null
+  yourVote: Side | null
+  record: VoterStats
+  /** The newest open case the caller hasn't voted on. */
+  next: { caseNo: number; name: string } | null
+}
+
+export interface OwnerView {
+  caseNo: number
+  name: string
+  topic: string
+  status: CaseStatus
+  openedAt: string
+  closesAt: string
+  crowd: Split
+  lastHour: number
+  ai: { a: number; b: number; draw: boolean }
+  agree: boolean | null
+  /** Partner A's share of votes at the end of each step since posting; null before the first vote. */
+  hourly: (number | null)[]
+  hoursPerPoint: number
+  reasons: ReasonShare[]
+  partnerAName: string
+  partnerBName: string
+  dailySummary: boolean
+  /** Only for the owner, and only while sharing is on. */
+  shareToken: string | null
 }

@@ -9,7 +9,8 @@ import { FINAL } from '../features/arguments/useArgument'
 // An upload waits in Uploading until its last part arrives, then takes 15 seconds (transcribing, who said what, then as above).
 // An upload titled with "drop" loses the connection once, half way, so the client has to resume.
 const STORE = 'msw:arguments'
-type Stored = Omit<ArgumentDetails, 'status' | 'script' | 'summary' | 'verdict' | 'safetyFlag' | 'doneAt' | 'canRetry' | 'expectedSec'> & {
+type Stored = Omit<ArgumentDetails, 'status' | 'script' | 'summary' | 'verdict' | 'safetyFlag' | 'doneAt' | 'canRetry' | 'expectedSec' | 'courtCaseNo'> & {
+  courtCaseNo?: number | null
   flagged: boolean
   fails?: boolean
   received?: number // uploads: bytes so far; the clock starts at createdAt once the last part is in
@@ -101,6 +102,7 @@ function view(s: Stored): ArgumentDetails {
     status,
     error: status === 'Failed' ? 'Something went wrong on our side.' : null,
     expectedSec: FINAL.includes(status) ? null : phases.length * 3,
+    courtCaseNo: s.courtCaseNo ?? null,
     canRetry: status === 'Failed' && s.source === 'Text',
     script: written ? script : null,
     summary: written
@@ -113,6 +115,16 @@ function view(s: Stored): ArgumentDetails {
 }
 
 const notFound = () => new HttpResponse(null, { status: 404 })
+
+/** For the court mocks: a finished argument as the court copies it, and a note that it was posted. */
+export function mockArgumentForCourt(id: string) {
+  const s = all()[id]
+  return s && view(s).status === 'Done' ? view(s) : null
+}
+export function setMockCourtCase(id: string, caseNo: number | null) {
+  const items = all()
+  if (items[id]) save({ ...items, [id]: { ...items[id], courtCaseNo: caseNo } })
+}
 
 export const argumentHandlers = [
   http.get('/api/arguments', async () => {
