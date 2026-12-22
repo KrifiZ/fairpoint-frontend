@@ -23,13 +23,23 @@ jobs:
         with: { name: web, path: dist }
 
   # On main only: nginx on the server serves /opt/fairpoint/web (see docker-compose.yml in fairpoint-backend).
+  # A GitHub-hosted runner joins the tailnet for this job only, with no stored key (GitHub's OIDC token, trusted by
+  # Tailscale for this repo's "production" environment, which only main can use), and copies the build over
+  # Tailscale SSH. Pull requests from forks get neither, so they can't reach the server.
   deploy:
     if: github.event_name == 'push'
     needs: build
-    runs-on: [self-hosted, fairpoint]
+    runs-on: ubuntu-latest
+    environment: production
     concurrency: deploy
+    permissions: { contents: read, id-token: write }
     steps:
       - uses: actions/download-artifact@v4
         with: { name: web, path: dist }
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:ci
       # ponytail: old hashed assets stay, so tabs still open on the last version keep loading; clear by hand if it grows.
-      - run: cp -r dist/. /opt/fairpoint/web/
+      - run: tar czf - -C dist . | ssh -o StrictHostKeyChecking=accept-new fairpoint@michalina 'tar xzf - -C /opt/fairpoint/web'
