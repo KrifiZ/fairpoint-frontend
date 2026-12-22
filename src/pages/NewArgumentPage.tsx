@@ -284,9 +284,7 @@ export default function NewArgumentPage() {
             </div>
           ) : !consent ? (
             <Hint>Tick “We both agree” to continue</Hint>
-          ) : tab === 'record' ? (
-            <Hint>{consent ? 'Press Start recording when you are both ready' : 'Tick “We both agree” to continue'}</Hint>
-          ) : !ready ? (
+          ) : tab === 'record' ? null /* the panel has its own Start and Stop */ : !ready ? (
             <Hint>{tab === 'upload' ? 'Choose the recording first' : named && chat ? 'Name both people and mark every line' : 'Add the chat first'}</Hint>
           ) : (
             <button type="button" className="btn btn-go min-h-17 w-full text-xl" disabled={create.isPending} onClick={() => create.mutate()}>
