@@ -6,11 +6,13 @@ export const FINAL: ArgumentStatus[] = ['Done', 'Failed', 'Flagged']
 export const argumentKey = (id: string) => ['argument', id]
 
 /** One argument. While it is still being processed it asks again every 2 seconds. */
-export function useArgument(id: string) {
+export function useArgument(id: string, enabled = true) {
   return useQuery({
     queryKey: argumentKey(id),
     queryFn: () => api<ArgumentDetails>(`/arguments/${id}`),
-    // ponytail: polling; switch to the /hubs/progress SignalR events when live recording (#7) needs them.
+    enabled,
+    // ponytail: polling every 2 s, also for the recording tape; the API pushes the same events on /hubs/progress
+    // (StepChanged, ChunkProcessed) for a SignalR client if 2 s ever feels slow.
     refetchInterval: (q) => (q.state.error || (q.state.data && FINAL.includes(q.state.data.status)) ? false : 2000),
   })
 }

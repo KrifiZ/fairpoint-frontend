@@ -99,7 +99,7 @@ export const handlers = [
     if (!session.get()) return unauthorized()
     const body = (await request.json()) as Parameters<typeof createMockArgument>[0]
     const id = createMockArgument(body)
-    return HttpResponse.json<ArgumentCreated>({ id, status: body.source === 'Upload' ? 'Uploading' : 'Queued' }, { status: 201 })
+    return HttpResponse.json<ArgumentCreated>({ id, status: body.source === 'Text' || !body.source ? 'Queued' : 'Uploading' }, { status: 201 })
   }),
 
   ...argumentHandlers,

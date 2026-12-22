@@ -5,6 +5,7 @@ import { api } from '../shared/utils/api/client'
 import type { ArgumentCreated, ChatMessage, ParsedChat, Usage } from '../shared/types/api'
 import { Check, Field, FormError, Input } from '../features/auth/components'
 import { ACCEPT, MAX_MB, MAX_MINUTES, minutesOf, uploadFile } from '../features/arguments/upload'
+import { RecordPanel } from '../features/arguments/RecordPanel'
 
 const LANGUAGES = [
   ['auto', 'Auto-detect'],
@@ -14,9 +15,8 @@ const LANGUAGES = [
   ['es', 'Español'],
 ] as const
 
-// ponytail: live recording comes with milestone 3.
 const TABS = [
-  { id: 'record', label: 'Record', ready: false },
+  { id: 'record', label: 'Record', ready: true },
   { id: 'upload', label: 'Upload', ready: true },
   { id: 'paste', label: 'Paste chat', ready: true },
 ] as const
@@ -122,7 +122,7 @@ export default function NewArgumentPage() {
             aria-selected={t.id === tab}
             disabled={!t.ready || create.isPending}
             title={t.ready ? undefined : 'Coming soon'}
-            onClick={() => t.id !== 'record' && setTab(t.id)}
+            onClick={() => setTab(t.id)}
             className={
               t.id === tab
                 ? 'min-h-12 rounded-xl bg-[#5CE1C8] px-6 font-logo text-[15px]'
@@ -136,7 +136,12 @@ export default function NewArgumentPage() {
       </div>
 
       <div className="flex flex-wrap items-start gap-8">
-        {tab === 'upload' ? (
+        {tab === 'record' ? (
+          <RecordPanel
+            options={{ title, language, consent, emailWhenDone, postAfterVerdict }}
+            blocked={usedUp ? `You've used all ${usage?.limit} free arguments this month.` : !consent ? 'Tick “We both agree” first.' : null}
+          />
+        ) : tab === 'upload' ? (
           <section aria-label="Recording" className="card flex min-w-0 flex-[999_1_560px] flex-col gap-5 p-7">
             {!media ? (
               <label
@@ -279,6 +284,8 @@ export default function NewArgumentPage() {
             </div>
           ) : !consent ? (
             <Hint>Tick “We both agree” to continue</Hint>
+          ) : tab === 'record' ? (
+            <Hint>{consent ? 'Press Start recording when you are both ready' : 'Tick “We both agree” to continue'}</Hint>
           ) : !ready ? (
             <Hint>{tab === 'upload' ? 'Choose the recording first' : named && chat ? 'Name both people and mark every line' : 'Add the chat first'}</Hint>
           ) : (
