@@ -96,3 +96,30 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     </main>
   )
 }
+
+// ponytail: length-only strength, swap for zxcvbn if weak passwords become a problem.
+const STRENGTH = [
+  { label: 'Type a password', color: '#EEEAFB' },
+  { label: 'Too short', color: '#B0145F' },
+  { label: 'Almost, 10 characters minimum', color: '#FF6FB5' },
+  { label: 'Good', color: '#5C7CFF' },
+  { label: 'Strong', color: '#3B2FD9' },
+]
+const strength = (n: number) => (n >= 14 ? 4 : n >= 10 ? 3 : n >= 6 ? 2 : n > 0 ? 1 : 0)
+
+/** Four bars and a word for how long the password is. The API asks for 10 characters. */
+export function Strength({ password }: { password: string }) {
+  const level = strength(password.length)
+  return (
+    <>
+      <span className="mt-0.5 grid grid-cols-4 gap-1" aria-hidden="true">
+        {[1, 2, 3, 4].map((i) => (
+          <i key={i} className="block h-2 rounded-[3px]" style={{ background: i <= level ? STRENGTH[level].color : STRENGTH[0].color }} />
+        ))}
+      </span>
+      <span aria-live="polite" className={level < 3 ? 'text-[13px] text-rose' : 'text-[13px] text-brand'}>
+        {STRENGTH[level].label}
+      </span>
+    </>
+  )
+}

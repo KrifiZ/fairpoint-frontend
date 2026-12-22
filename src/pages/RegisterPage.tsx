@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../shared/utils/api/client'
 import type { Me } from '../shared/types/api'
 import { meKey } from '../features/auth/useMe'
-import { AuthLayout, Check, Field, FormError, Input, SocialButtons } from '../features/auth/components'
+import { AuthLayout, Check, Field, FormError, Input, SocialButtons, Strength } from '../features/auth/components'
 
 const schema = z.object({
   displayName: z.string().trim().min(1, 'Tell us what to call you').max(50, 'Keep it under 50 characters'),
@@ -18,16 +18,6 @@ const schema = z.object({
 })
 
 type RegisterForm = z.infer<typeof schema>
-
-// ponytail: length-only strength, swap for zxcvbn if weak passwords become a problem.
-const STRENGTH = [
-  { label: 'Type a password', color: '#EEEAFB' },
-  { label: 'Too short', color: '#B0145F' },
-  { label: 'Almost, 10 characters minimum', color: '#FF6FB5' },
-  { label: 'Good', color: '#5C7CFF' },
-  { label: 'Strong', color: '#3B2FD9' },
-]
-const strength = (n: number) => (n >= 14 ? 4 : n >= 10 ? 3 : n >= 6 ? 2 : n > 0 ? 1 : 0)
 
 export default function RegisterPage() {
   const navigate = useNavigate()
@@ -51,7 +41,6 @@ export default function RegisterPage() {
   })
 
   const [password, age, terms] = useWatch({ control: form.control, name: ['password', 'ageConfirmed', 'termsAccepted'] })
-  const level = strength(password.length)
   const ticked = age && terms
 
   return (
@@ -70,14 +59,7 @@ export default function RegisterPage() {
         </Field>
         <Field label="Password" error={errors.password?.message}>
           <Input type="password" autoComplete="new-password" aria-invalid={!!errors.password} {...form.register('password')} />
-          <span className="mt-0.5 grid grid-cols-4 gap-1" aria-hidden="true">
-            {[1, 2, 3, 4].map((i) => (
-              <i key={i} className="block h-2 rounded-[3px]" style={{ background: i <= level ? STRENGTH[level].color : STRENGTH[0].color }} />
-            ))}
-          </span>
-          <span aria-live="polite" className={level < 3 ? 'text-[13px] text-rose' : 'text-[13px] text-brand'}>
-            {STRENGTH[level].label}
-          </span>
+          <Strength password={password} />
         </Field>
 
         <div className="flex flex-col gap-3 border-t-2 border-dashed border-dash pt-4.5">

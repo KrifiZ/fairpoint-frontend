@@ -1,6 +1,7 @@
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router'
 import { useLogout, useMe } from '../../../features/auth/useMe'
 import { cn } from '../../lib/utils'
+import { NotificationBell } from '../../../features/notifications/components'
 
 export function Logo() {
   return (
@@ -29,7 +30,8 @@ function Navbar() {
               <>
                 <NavLink to="/arguments" className={navLink}>My arguments</NavLink>
                 <NavLink to="/court" className={navLink}>Public court</NavLink>
-                {/* #10: <NotificationBell /> goes here */}
+                <NavLink to="/settings" className={navLink}>Account</NavLink>
+                <NotificationBell />
                 <button type="button" onClick={() => logout.mutate()} className="cursor-pointer text-[15px] font-semibold text-ink hover:text-brand">
                   Log out
                 </button>
