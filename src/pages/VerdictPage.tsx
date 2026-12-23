@@ -6,6 +6,7 @@ import type { ArgumentDetails, PersonScores, Speaker } from '../shared/types/api
 import { FINAL, LANGUAGE_NAMES, argumentKey, formatDate, loadError, useArgument } from '../features/arguments/useArgument'
 import { TAGS, tagLabel } from '../features/arguments/tags'
 import { FormError, Input } from '../features/auth/components'
+import { useMe } from '../features/auth/useMe'
 import { SplitBar } from '../shared/components/ui/SplitBar'
 
 const A = '#3346F0'
@@ -244,6 +245,18 @@ function Actions({ arg }: { arg: ArgumentDetails }) {
       navigate(`/arguments/${arg.id}/processing`)
     },
   })
+  const pro = useMe().data?.plan === 'Pro'
+  // The API names the file; the browser saves it.
+  const download = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/arguments/${arg.id}/script.txt`, { credentials: 'include' })
+      if (!res.ok) throw new Error(res.status === 403 ? 'Script downloads are part of Pro.' : "The script couldn't be downloaded. Try again.")
+      const name = /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'fairpoint-script.txt'
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: name })
+      a.click()
+      URL.revokeObjectURL(a.href)
+    },
+  })
   const row = 'flex w-full cursor-pointer items-center justify-between gap-3 border-t-2 border-dashed border-line px-1 py-3.5 text-left text-base font-semibold'
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -273,11 +286,21 @@ function Actions({ arg }: { arg: ArgumentDetails }) {
           </span>
         </>
       )}
-      {/* ponytail: the API answers 501 until Pro downloads land (backend #29). */}
-      <button type="button" className={`${row} cursor-not-allowed text-subtle`} disabled title="Coming with Pro">
-        <span>Download the script</span>
-        <span className="font-medium">Pro</span>
-      </button>
+      {arg.status === 'Done' && (pro ? (
+        <div className={`${row} cursor-default`}>
+          <span>Download the script</span>
+          <span className="flex gap-3">
+            <button type="button" className="cursor-pointer font-semibold text-brand" disabled={download.isPending} onClick={() => download.mutate()}>Text</button>
+            <Link to={`/arguments/${arg.id}/print`} target="_blank" className="font-semibold text-brand">PDF</Link>
+          </span>
+        </div>
+      ) : (
+        <Link to="/pricing" className={`${row} text-ink`}>
+          <span>Download the script</span>
+          <span className="font-medium text-subtle">Pro</span>
+        </Link>
+      ))}
+      <FormError message={download.error?.message} />
       {renaming ? (
         <form onSubmit={submit} className="flex flex-col gap-2.5 border-t-2 border-dashed border-line px-1 py-3.5">
           <Input aria-label="Partner A name" value={names[0]} maxLength={100} onChange={(e) => setNames([e.target.value, names[1]])} />

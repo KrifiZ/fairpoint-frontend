@@ -109,6 +109,31 @@ export const accountHandlers = [
     return HttpResponse.json(s)
   }),
 
+  // Mock rule: Checkout "pays" at once and comes back, as Stripe would after a test card; the portal "cancels".
+  http.post('/api/billing/checkout', async () => {
+    await delay(500)
+    const user = me()
+    if (!user) return unauthorized()
+    if (user.plan === 'Pro') return problem(409, "You're already Pro. Manage it from your account page.")
+    localStorage.setItem(SESSION, JSON.stringify({ ...user, plan: 'Pro' }))
+    return HttpResponse.json({ url: '/settings?pro=welcome' })
+  }),
+
+  http.post('/api/billing/portal', async () => {
+    await delay(500)
+    const user = me()
+    if (!user) return unauthorized()
+    localStorage.setItem(SESSION, JSON.stringify({ ...user, plan: 'Free' }))
+    return HttpResponse.json({ url: '/pricing' })
+  }),
+
+  http.get('/api/arguments/:id/script.txt', () => {
+    if (me()?.plan !== 'Pro') return problem(403, 'Script downloads are part of Pro.')
+    return new HttpResponse('Dinner, again\n\nSCRIPT\nLeo: Asks what to eat.\n', {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="fairpoint-dinner-again.txt"' },
+    })
+  }),
+
   http.delete('/api/me', async () => {
     await delay(500)
     if (!me()) return unauthorized()

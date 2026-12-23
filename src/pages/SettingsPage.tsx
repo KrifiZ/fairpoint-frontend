@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../shared/utils/api/client'
 import type { Usage } from '../shared/types/api'
-import { forgetSession, useMe } from '../features/auth/useMe'
+import { forgetSession, meKey, useMe } from '../features/auth/useMe'
+import { useStripeRedirect } from '../features/billing/billing'
 import { FormError } from '../features/auth/components'
 
 export default function SettingsPage() {
@@ -12,6 +13,17 @@ export default function SettingsPage() {
   const navigate = useNavigate()
   const usage = useQuery({ queryKey: ['usage'], queryFn: () => api<Usage>('/me/usage') }).data
   const [closing, setClosing] = useState(false)
+  const portal = useStripeRedirect('/billing/portal')
+  // Back from Stripe Checkout. The plan changes when Stripe's webhook arrives, usually within seconds: ask again until then.
+  const welcome = new URLSearchParams(location.search).get('pro') === 'welcome'
+  useEffect(() => {
+    if (!welcome || me?.plan === 'Pro') return
+    const t = setInterval(() => {
+      qc.invalidateQueries({ queryKey: meKey })
+      qc.invalidateQueries({ queryKey: ['usage'] })
+    }, 2000)
+    return () => clearInterval(t)
+  }, [welcome, me?.plan, qc])
   const reset = useMutation({ mutationFn: () => api('/auth/forgot-password', { method: 'POST', json: { email: me?.email } }) })
   const close = useMutation({
     mutationFn: () => api('/me', { method: 'DELETE' }),
@@ -33,10 +45,22 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Plan">
+        {welcome && (
+          <p className="m-0 rounded-xl bg-[#C8FFE9] px-4 py-3 font-semibold text-[#0E5E4F]" role="status">
+            {me.plan === 'Pro' ? "You're Pro now. Thank you!" : 'Payment received. Switching you to Pro…'}
+          </p>
+        )}
         <Row label={me.plan === 'Pro' ? 'Pro' : 'Free'}>
           {usage?.limit != null ? `${usage.used} of ${usage.limit} arguments used this month` : `${usage?.used ?? 0} arguments this month`}
         </Row>
-        {me.plan !== 'Pro' && <Link to="/pricing" className="self-start font-semibold text-brand">See Pro</Link>}
+        {me.plan === 'Pro' ? (
+          <button type="button" className="btn btn-ghost self-start" disabled={portal.isPending} onClick={() => portal.mutate()}>
+            {portal.isPending ? 'Opening…' : 'Manage subscription'}
+          </button>
+        ) : (
+          <Link to="/pricing" className="self-start font-semibold text-brand">See Pro</Link>
+        )}
+        <FormError message={portal.error?.message} />
       </Section>
 
       <Section title="Emails">

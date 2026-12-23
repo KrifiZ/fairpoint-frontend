@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { cn } from '../shared/lib/utils'
+import { PlanCards } from '../features/billing/PlanCards'
 
 const STAR =
   '50.0,0.0 58.7,12.0 71.7,5.0 74.3,19.5 89.1,18.8 85.1,33.1 98.7,38.9 89.0,50.0 98.7,61.1 85.1,66.9 89.1,81.2 74.3,80.5 71.7,95.0 58.7,88.0 50.0,100.0 41.3,88.0 28.3,95.0 25.7,80.5 10.9,81.2 14.9,66.9 1.3,61.1 11.0,50.0 1.3,38.9 14.9,33.1 10.9,18.8 25.7,19.5 28.3,5.0 41.3,12.0'
@@ -235,58 +236,14 @@ function Privacy() {
   )
 }
 
-function Plan({ dark, name, note, price, features, cta }: { dark?: boolean; name: string; note: ReactNode; price: string; features: string[]; cta: ReactNode }) {
-  return (
-    <div className={cn('flex flex-col overflow-hidden rounded-[28px] border-2 border-ink', dark ? 'bg-ink text-white' : 'bg-white')}>
-      <div className="flex flex-col gap-3.5 px-7.5 pt-7.5 pb-6">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="m-0 font-logo text-base font-normal">{name}</h3>
-          {note}
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className={cn('font-display leading-none', dark ? 'text-[52px]' : 'text-[68px]')}>{price}</span>
-          <span className={cn('text-[15px]', dark ? 'text-[#CFCBF0]' : 'text-subtle')}>/ month</span>
-        </div>
-      </div>
-      <ul className={cn('m-0 flex flex-1 list-none flex-col gap-3 border-t-2 border-dashed px-7.5 py-6', dark ? 'border-white/40' : 'border-ink')}>
-        {features.map((f) => (
-          <li key={f} className="flex items-start gap-3">
-            <span aria-hidden="true" className={cn('mt-2.75 h-0.5 w-3.5 flex-none', dark ? 'bg-pink' : 'bg-brand')} />
-            {f}
-          </li>
-        ))}
-      </ul>
-      {cta}
-    </div>
-  )
-}
-
 function Pricing() {
-  const cta = 'mx-7.5 mb-7.5 flex min-h-13.5 items-center justify-center rounded-[14px] font-display text-lg transition-transform hover:-translate-y-0.5'
   return (
     <section id="pricing" className="scroll-mt-6 pb-28">
       <div className="mx-auto flex max-w-300 flex-col gap-10 px-4 sm:px-6">
         <h2 className="m-0 text-center font-logo text-[clamp(40px,5.5vw,72px)] font-normal leading-[1.05] tracking-tight">
           Pick your <span className="text-brand">plan</span>
         </h2>
-        <div className="mx-auto grid w-full max-w-220 grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-6">
-          <Plan
-            name="Free"
-            note={<span className="text-sm text-subtle">for trying it out</span>}
-            price="$0"
-            features={['3 arguments a month', 'Record, upload or paste a chat', 'Full script and verdict', 'Post to the public court']}
-            cta={<Link to="/register" className={cn(cta, 'border-2 border-ink text-ink')}>Start free</Link>}
-          />
-          {/* ponytail: price and limit are still open in the design ([PRICE], [PRO LIMIT]). */}
-          <Plan
-            dark
-            name="Pro"
-            note={<span className="rounded-full bg-pink px-3 py-1 text-[13px] font-semibold text-ink">for frequent flyers</span>}
-            price="[PRICE]"
-            features={['[LIMIT] arguments a month', 'Longer recordings', 'Argument history and trends', 'Download scripts as PDF']}
-            cta={<Link to="/pricing" className={cn(cta, 'bg-pink text-ink')}>Go Pro</Link>}
-          />
-        </div>
+        <PlanCards />
       </div>
     </section>
   )
