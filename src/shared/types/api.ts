@@ -105,6 +105,9 @@ export interface ArgumentDetails {
   expectedSec: number | null
   /** The court case made from this argument, if it was posted. */
   courtCaseNo: number | null
+  /** Live recordings: pieces received, and pieces already turned into text. */
+  chunksReceived: number
+  chunksDone: number
   createdAt: string
   doneAt: string | null
   mediaDeletedAt: string | null

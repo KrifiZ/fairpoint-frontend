@@ -9,7 +9,8 @@ import { FINAL } from '../features/arguments/useArgument'
 // An upload waits in Uploading until its last part arrives, then takes 15 seconds (transcribing, who said what, then as above).
 // An upload titled with "drop" loses the connection once, half way, so the client has to resume.
 const STORE = 'msw:arguments'
-type Stored = Omit<ArgumentDetails, 'status' | 'script' | 'summary' | 'verdict' | 'safetyFlag' | 'doneAt' | 'canRetry' | 'expectedSec' | 'courtCaseNo'> & {
+type Stored = Omit<ArgumentDetails, 'status' | 'script' | 'summary' | 'verdict' | 'safetyFlag' | 'doneAt' | 'canRetry' | 'expectedSec' | 'courtCaseNo' | 'chunksReceived' | 'chunksDone'> & {
+  chunks?: number[] // live recordings: pieces received
   courtCaseNo?: number | null
   flagged: boolean
   fails?: boolean
@@ -21,7 +22,7 @@ const all = (): Record<string, Stored> => JSON.parse(localStorage.getItem(STORE)
 const save = (items: Record<string, Stored>) => localStorage.setItem(STORE, JSON.stringify(items))
 
 export function createMockArgument(body: {
-  source?: 'Text' | 'Upload'
+  source?: 'Text' | 'Upload' | 'Record'
   title?: string
   language?: string
   emailWhenDone?: boolean
@@ -37,17 +38,18 @@ export function createMockArgument(body: {
       id,
       title: body.title?.trim() || null,
       source: body.source ?? 'Text',
-      received: body.source === 'Upload' ? 0 : undefined,
+      received: body.source === 'Upload' || body.source === 'Record' ? 0 : undefined,
+      chunks: body.source === 'Record' ? [] : undefined,
       language: body.language ?? 'auto',
       speakerAName: senders[0] ?? 'Speaker 1',
       speakerBName: senders[1] ?? 'Speaker 2',
       messageCount: body.source === 'Upload' ? null : messages.length,
-      durationSec: body.source === 'Upload' ? 754 : null,
+      durationSec: body.source === 'Upload' ? 754 : body.source === 'Record' ? 0 : null,
       emailWhenDone: body.emailWhenDone ?? false,
       postAfterVerdict: body.postAfterVerdict ?? false,
       error: null,
       createdAt: new Date().toISOString(),
-      mediaDeletedAt: body.source === 'Upload' ? null : new Date().toISOString(),
+      mediaDeletedAt: body.source === 'Text' || !body.source ? new Date().toISOString() : null,
       flagged: messages.some((m) => /afraid/i.test(m.text)),
       fails: messages.some((m) => /fail/i.test(m.text)),
     },
@@ -90,7 +92,7 @@ const verdict: Verdict = {
 
 function view(s: Stored): ArgumentDetails {
   // Three seconds a phase; audio is transcribed and labelled first. A failing one fails at scoring.
-  const phases: ArgumentStatus[] = s.source === 'Upload' ? ['Transcribing', 'Labelling', 'Writing', 'Scoring'] : ['Queued', 'Writing', 'Scoring']
+  const phases: ArgumentStatus[] = s.source === 'Text' ? ['Queued', 'Writing', 'Scoring'] : ['Transcribing', 'Labelling', 'Writing', 'Scoring']
   const phase = phases[Math.floor((Date.now() - Date.parse(s.createdAt)) / 3000)]
   const status: ArgumentStatus =
     s.received !== undefined && s.mediaDeletedAt === null ? 'Uploading'
@@ -103,6 +105,9 @@ function view(s: Stored): ArgumentDetails {
     error: status === 'Failed' ? 'Something went wrong on our side.' : null,
     expectedSec: FINAL.includes(status) ? null : phases.length * 3,
     courtCaseNo: s.courtCaseNo ?? null,
+    // Mock rule: the server is one piece behind while recording, then catches up.
+    chunksReceived: s.chunks?.length ?? 0,
+    chunksDone: Math.max(0, (s.chunks?.length ?? 0) - (status === 'Uploading' ? 1 : 0)),
     canRetry: status === 'Failed' && s.source === 'Text',
     script: written ? script : null,
     summary: written
@@ -175,6 +180,30 @@ export const argumentHandlers = [
     const done = received === total
     save({ ...items, [s.id]: { ...s, received, ...(done && { createdAt: new Date().toISOString(), mediaDeletedAt: new Date(Date.now() + 6000).toISOString() }) } })
     return HttpResponse.json({ received }, { status: done ? 202 : 200 })
+  }),
+
+  // Live recording: pieces in any order, a repeat is ignored; Stop lists any missing, like the API.
+  http.post('/api/arguments/:id/chunks/:seq', async ({ params }) => {
+    await delay(200)
+    const items = all()
+    const s = items[params.id as string]
+    if (!s?.chunks || s.mediaDeletedAt !== null) return notFound()
+    const seq = Number(params.seq)
+    if (!s.chunks.includes(seq)) save({ ...items, [s.id]: { ...s, chunks: [...s.chunks, seq] } })
+    return HttpResponse.json({ received: s.chunks.length + 1 }, { status: 202 })
+  }),
+
+  http.post<{ id: string }, { chunks: number }>('/api/arguments/:id/stop', async ({ params, request }) => {
+    await delay(300)
+    const items = all()
+    const s = items[params.id]
+    if (!s?.chunks || s.mediaDeletedAt !== null) return notFound()
+    const { chunks } = await request.json()
+    const missing = Array.from({ length: chunks }, (_, i) => i).filter((i) => !s.chunks!.includes(i))
+    if (missing.length) return HttpResponse.json({ missing }, { status: 409 })
+    const now = new Date().toISOString()
+    save({ ...items, [s.id]: { ...s, createdAt: now, mediaDeletedAt: now, durationSec: chunks * 30 } })
+    return new HttpResponse(null, { status: 202 })
   }),
 
   // The retry starts the clock again and works this time.
