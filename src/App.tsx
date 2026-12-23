@@ -22,6 +22,8 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import LoginLinkPage from './pages/LoginLinkPage'
 import NotificationsPage from './pages/NotificationsPage'
 import SettingsPage from './pages/SettingsPage'
+import PricingPage from './pages/PricingPage'
+import PrintScriptPage from './pages/PrintScriptPage'
 
 // A 401 from any call means the session is gone: drop the user, RequireAuth sends them to /login.
 const onError = (e: Error) => {
@@ -40,12 +42,16 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Routes>
+        {/* Outside the layout: a page for paper, without the navbar. */}
+        <Route element={<RequireAuth />}>
+          <Route path="/arguments/:id/print" element={<PrintScriptPage />} />
+        </Route>
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/court" element={<CourtPage />} />
           <Route path="/court/:no" element={<CourtCasePage />} />
           <Route path="/court/shared/:token" element={<CourtOwnerPage shared />} />
-          <Route path="/pricing" element={<TodoPage title="Pricing" issue={14} />} />
+          <Route path="/pricing" element={<PricingPage />} />
           <Route path="/terms" element={<TodoPage title="Terms of Service" />} />
 
           <Route path="/login" element={<LoginPage />} />

@@ -31,7 +31,7 @@ export const handlers = [
   http.get('/api/me/usage', () => {
     const me = session.get()
     if (!me) return unauthorized()
-    return HttpResponse.json<Usage>({ used: 1, limit: me.plan === 'Free' ? 3 : null, plan: me.plan })
+    return HttpResponse.json<Usage>({ used: 1, limit: me.plan === 'Free' ? 3 : 100, plan: me.plan })
   }),
 
   http.post('/api/auth/logout', () => {
